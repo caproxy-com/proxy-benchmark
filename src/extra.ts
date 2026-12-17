@@ -156,9 +156,12 @@ function warmConn(proxy: ProxyConfig, conn: number, ipv6 = false): Promise<NonNu
         const [body, t, c, code] = line.split('\t')
         const ip = (body.match(/"ip":"([^"]+)"/) ?? [])[1] ?? null
         const ok = Number(code) < 400 && !!ip
-        if (n === 0) first = ip
+        // A dropped connection is reopened by curl with a new exit IP: compare with
+        // the first IP of the new connection, not of the one that is gone.
+        const opened = n === 0 || Number(c) !== 0 || !first
+        if (opened) first = ip
         // Full addresses are compared here and never stored: stored IPs are masked.
-        const same = n === 0 || !ip || !first ? null : ip === first
+        const same = opened || !ip ? null : ip === first
         return { conn, n: n + 1, ms: ok ? Math.round(Number(t) * 1000) : null, reused: Number(c) === 0, same,
           ip: ip ? (ip.includes(':') ? ip.split(':').slice(0, 3).join(':') + ':x' : ip.replace(/\.\d+$/, '.x')) : null }
       })
